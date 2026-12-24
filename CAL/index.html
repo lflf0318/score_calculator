@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#202020">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="목표 점수를 달성하기 위해 필요한 최소 인게임 점수를 BigInt 정밀 유리수 연산으로 역산하는 오프라인 계산기">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="점수 계산기">
+  <title>게임 목표 점수 계산기</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-backdrop">
+    <main class="calculator" aria-label="게임 목표 점수 계산기">
+      <!-- 상단 타이틀 영역 -->
+      <header class="titlebar">
+        <div class="titlebar-left">
+          <span class="app-glyph" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none">
+              <rect x="3" y="2.5" width="18" height="19" rx="3" fill="#2d2d2d" stroke="rgba(255,255,255,0.22)" stroke-width="1.2"/>
+              <rect x="6" y="5.5" width="12" height="4" rx="1" fill="#76b9ed" fill-opacity="0.85"/>
+              <rect x="6" y="11.5" width="3" height="2.6" rx="0.6" fill="rgba(255,255,255,0.68)"/>
+              <rect x="10.5" y="11.5" width="3" height="2.6" rx="0.6" fill="rgba(255,255,255,0.68)"/>
+              <rect x="15" y="11.5" width="3" height="7" rx="0.6" fill="#76b9ed"/>
+              <rect x="6" y="15.9" width="3" height="2.6" rx="0.6" fill="rgba(255,255,255,0.68)"/>
+              <rect x="10.5" y="15.9" width="3" height="2.6" rx="0.6" fill="rgba(255,255,255,0.68)"/>
+            </svg>
+          </span>
+          <h1 class="app-title">목표 점수 계산기</h1>
+        </div>
+        <span class="status-pill" id="statusPill" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="statusText">준비</span>
+        </span>
+      </header>
+
+      <!-- 디스플레이 영역 -->
+      <section class="display" aria-label="점수 계산 결과">
+        <div class="display-meta-row">
+          <span class="display-label">목표 점수</span>
+          <span class="target-expression" id="formulaExpression" aria-hidden="true">레벨 보너스 역산</span>
+        </div>
+
+        <div class="target-display-wrap" id="targetDisplayWrap">
+          <output class="target-display" id="targetDisplay" aria-label="입력 중인 목표 점수">80,000,000</output>
+        </div>
+
+        <div class="result-panel">
+          <div class="result-header">
+            <span class="result-label">필요 인게임 점수</span>
+            <span class="copy-feedback" id="copyFeedback" role="status" aria-live="polite"></span>
+          </div>
+          <div class="result-display-wrap" id="resultDisplayWrap">
+            <output class="result-display" id="requiredDisplay" aria-label="최소 필요 인게임 점수">51,612,904</output>
+          </div>
+        </div>
+
+        <!-- 정산 검증 영역: 부스트 OFF일 때는 최종 정산만 렌더링, 부스트 관련 요소는 DOM에서 완전히 제거 -->
+        <div class="settlement-area" id="settlementArea" aria-label="정산 확인"></div>
+      </section>
+
+      <!-- 컨트롤 영역 -->
+      <section class="controls" aria-label="보너스 설정">
+        <!-- 빠른 목표 점수 버튼 -->
+        <div class="preset-row" id="presetRow" role="group" aria-label="자주 쓰는 목표 점수"></div>
+
+        <!-- Fluent 토글 스위치: 추가점수 +15% 부스트 -->
+        <div class="control-card toggle-card">
+          <label class="toggle-row" for="boostToggle">
+            <span class="control-title" id="boostToggleLabel">추가점수 +15% 부스트</span>
+            <span class="toggle-control">
+              <span class="toggle-state" id="boostStateText">OFF</span>
+              <span class="fluent-switch">
+                <input type="checkbox" id="boostToggle" role="switch" aria-checked="false" aria-labelledby="boostToggleLabel">
+                <span class="switch-track" aria-hidden="true">
+                  <span class="switch-thumb"></span>
+                </span>
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <!-- Fluent 슬라이더 + 숫자 입력: 레벨 보너스 -->
+        <div class="control-card bonus-card">
+          <div class="bonus-header">
+            <label class="control-title" for="levelBonusInput">레벨 보너스</label>
+            <div class="bonus-input-wrap">
+              <input
+                type="text"
+                inputmode="decimal"
+                id="levelBonusInput"
+                class="bonus-number-input"
+                value="55.0"
+                maxlength="5"
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="레벨 보너스 퍼센트 직접 입력"
+              >
+              <span class="bonus-unit" aria-hidden="true">%</span>
+            </div>
+          </div>
+          <div class="slider-wrap">
+            <input
+              type="range"
+              id="levelBonusSlider"
+              class="fluent-slider"
+              min="0"
+              max="56"
+              step="0.1"
+              value="55"
+              aria-label="레벨 보너스 슬라이더"
+            >
+            <div class="slider-bounds" aria-hidden="true">
+              <span id="sliderMinLabel">0.0%</span>
+              <span id="sliderMaxLabel">56.0%</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 하단 4×5 키패드 -->
+      <section class="keypad" aria-label="점수 입력 키패드">
+        <button type="button" class="key key-fn" data-action="clear" aria-label="초기화 (Esc)">C</button>
+        <button type="button" class="key key-fn" data-append="00" aria-label="00 입력">00</button>
+        <button type="button" class="key key-fn" data-append="000" aria-label="000 입력">000</button>
+        <button type="button" class="key key-fn key-backspace" data-action="backspace" aria-label="지우기 (Backspace)">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/>
+            <path d="M16.5 9.5l-5 5M11.5 9.5l5 5"/>
+          </svg>
+        </button>
+
+        <button type="button" class="key key-num" data-digit="7">7</button>
+        <button type="button" class="key key-num" data-digit="8">8</button>
+        <button type="button" class="key key-num" data-digit="9">9</button>
+        <button type="button" class="key key-fn key-unit" data-append="0000" aria-label="만 단위 (0000 추가)">만</button>
+
+        <button type="button" class="key key-num" data-digit="4">4</button>
+        <button type="button" class="key key-num" data-digit="5">5</button>
+        <button type="button" class="key key-num" data-digit="6">6</button>
+        <button type="button" class="key key-fn key-unit" data-append="000000" aria-label="백만 단위 (000000 추가)">백만</button>
+
+        <button type="button" class="key key-num" data-digit="1">1</button>
+        <button type="button" class="key key-num" data-digit="2">2</button>
+        <button type="button" class="key key-num" data-digit="3">3</button>
+        <button type="button" class="key key-accent key-copy" id="copyButton" data-action="copy" aria-label="필요 인게임 점수 복사">
+          <span class="copy-btn-label" id="copyBtnLabel">복사</span>
+        </button>
+
+        <button type="button" class="key key-num key-zero" data-digit="0">0</button>
+        <button type="button" class="key key-fn key-unit" data-append="00000000" aria-label="억 단위 (00000000 추가)">억</button>
+      </section>
+    </main>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
